@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: FitQuest API
+  version: 2.0.0
+  description: Prototype 2 local Express API backed by Supabase.
+servers:
+  - url: http://localhost:3000
+paths:
+  /:
+    get:
+      summary: API health check
+      responses:
+        '200':
+          description: API is running
+  /api/store:
+    get:
+      summary: List available store items
+      responses:
+        '200':
+          description: Store item array
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /api/workouts:
+    get:
+      summary: List public workout plans
+      responses:
+        '200':
+          description: Workout plan array
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /api/dashboard/{userId}:
+    get:
+      summary: Get dashboard data for a user
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440001
+      responses:
+        '200':
+          description: Dashboard summary
+        '404':
+          description: User profile not found
+  /api/wallet/{userId}:
+    get:
+      summary: Get wallet balances and recent transactions
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440001
+      responses:
+        '200':
+          description: Wallet summary
+        '404':
+          description: User profile not found
+  /api/notifications:
+    post:
+      summary: Create a user notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, title, message]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                message:
+                  type: string
+                notification_type:
+                  type: string
+                  example: reminder
+            example:
+              user_id: 550e8400-e29b-41d4-a716-446655440001
+              title: Prototype 2 Test
+              message: Smoke test notification
+              notification_type: reminder
+      responses:
+        '201':
+          description: Notification created
+        '400':
+          description: Invalid input
+        '404':
+          description: User not found
