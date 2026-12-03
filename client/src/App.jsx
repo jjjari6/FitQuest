@@ -20,6 +20,51 @@ const workoutTypeLabel = (type) => type === 'burst' ? 'Burst' : type === 'endura
 const statusLabel = (status) => status ? status[0].toUpperCase() + status.slice(1) : '—'
 const exerciseNames = (plan) => (plan?.workout_plan_exercises || []).map(pe => pe.exercises?.name).filter(Boolean).join(' · ')
 
+const SKIN_TONES = { Light: '#f3c89b', Medium: '#e0a878', Dark: '#8a5a33' }
+const HAIR_COLOR = '#3f2d20'
+
+function AvatarFigure({ skin = 'Medium', presentation = 'Male', body = 'Athletic', hair = 'Short', size = 120 }) {
+  const skinColor = SKIN_TONES[skin] || SKIN_TONES.Medium
+  const isFemale = presentation === 'Female'
+  const spec = { Lean: { s: 30, h: 26, l: 9 }, Athletic: { s: 38, h: 32, l: 11 }, Muscular: { s: 46, h: 34, l: 13 } }[body] || { s: 38, h: 32, l: 11 }
+  const shoulder = spec.s * (isFemale ? 0.86 : 1)
+  const hip = spec.h * (isFemale ? 1.14 : 1)
+  const legW = spec.l
+  const topColor = isFemale ? '#db2777' : '#2563eb'
+  const cx = 50
+  const headCy = 26
+  const headR = 13
+  const shoulderY = 46
+  const hipY = 88
+  const legBottom = 128
+  const hipHalf = hip / 2
+  const shoulderHalf = shoulder / 2
+  const hairY = hair === 'Buzz Cut' ? 21 : hair === 'Medium' ? 27 : 25
+  const sideHair = hair === 'Medium' ? 20 : hair === 'Short' ? 9 : 0
+  const hairSideY = headCy - 1
+  return (
+    <svg viewBox="0 0 100 140" width={size} height={Math.round(size * 1.4)} style={{ display: 'block', margin: '0 auto', maxWidth: '100%' }} role="img" aria-label="Avatar preview">
+      <rect x={cx - hipHalf + 2} y={hipY} width={legW} height={legBottom - hipY} fill="#1f2937" />
+      <rect x={cx + hipHalf - legW - 2} y={hipY} width={legW} height={legBottom - hipY} fill="#1f2937" />
+      <rect x={cx - hipHalf + 1} y={legBottom - 4} width={legW + 2} height={6} rx={3} fill="#111827" />
+      <rect x={cx + hipHalf - legW - 3} y={legBottom - 4} width={legW + 2} height={6} rx={3} fill="#111827" />
+      <path d={`M ${cx - shoulderHalf} ${shoulderY} C ${cx - shoulderHalf - 6} ${shoulderY + 18} ${cx - hipHalf - 4} ${hipY - 14} ${cx - hipHalf} ${hipY} L ${cx + hipHalf} ${hipY} C ${cx + hipHalf + 4} ${hipY - 14} ${cx + shoulderHalf + 6} ${shoulderY + 18} ${cx + shoulderHalf} ${shoulderY} Q ${cx} ${shoulderY - 6} ${cx - shoulderHalf} ${shoulderY} Z`} fill={topColor} />
+      <path d={`M ${cx - shoulderHalf + 3} ${shoulderY + 4} Q ${cx - shoulderHalf - 9} ${shoulderY + 24} ${cx - hipHalf - 5} ${hipY - 8}`} stroke={skinColor} strokeWidth="9" strokeLinecap="round" fill="none" />
+      <path d={`M ${cx + shoulderHalf - 3} ${shoulderY + 4} Q ${cx + shoulderHalf + 9} ${shoulderY + 24} ${cx + hipHalf + 5} ${hipY - 8}`} stroke={skinColor} strokeWidth="9" strokeLinecap="round" fill="none" />
+      <rect x={cx - 4} y={headCy + headR - 3} width="8" height="9" fill={skinColor} />
+      <circle cx={cx} cy={headCy} r={headR} fill={skinColor} />
+      <path d={`M ${cx - headR - 1} ${hairY} Q ${cx} ${headCy - headR - 8} ${cx + headR + 1} ${hairY} Z`} fill={HAIR_COLOR} />
+      {sideHair > 0 && <>
+        <path d={`M ${cx - headR + 1} ${hairSideY} L ${cx - headR - 2} ${hairSideY + sideHair}`} stroke={HAIR_COLOR} strokeWidth="6" strokeLinecap="round" fill="none" />
+        <path d={`M ${cx + headR - 1} ${hairSideY} L ${cx + headR + 2} ${hairSideY + sideHair}`} stroke={HAIR_COLOR} strokeWidth="6" strokeLinecap="round" fill="none" />
+      </>}
+      <circle cx={cx - 5} cy={headCy + 4} r="1.8" fill="#1c2430" />
+      <circle cx={cx + 5} cy={headCy + 4} r="1.8" fill="#1c2430" />
+      <path d={`M ${cx - 4} ${headCy + 10} Q ${cx} ${headCy + 13} ${cx + 4} ${headCy + 10}`} stroke="#1c2430" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 const achievements = [
   ['First Steps', 'Complete your first workout', 'Unlocked'],
   ['Day 5 Warrior', 'Reach a 5-day consistency milestone', 'Unlocked'],
@@ -28,7 +73,8 @@ const achievements = [
 
 function App() {
   const [page, setPage] = useState('account')
-  const [loggedIn, setLoggedIn] = useState(false)
+  const [session, setSession] = useState(null)
+  const loggedIn = session !== null
   const [liveStore, setLiveStore] = useState([])
   const [liveWorkouts, setLiveWorkouts] = useState([])
   const [apiStatus, setApiStatus] = useState('Loading catalog data...')
@@ -58,7 +104,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!loggedIn) return
+    if (session?.mode !== 'demo') return
     let cancelled = false
     Promise.all([
       fetchJson(`/api/dashboard/${DEMO_USER_ID}`),
@@ -76,17 +122,35 @@ function App() {
         setUserStatus('User data API unavailable')
       })
     return () => { cancelled = true }
-  }, [loggedIn])
+  }, [session])
   const [notice, setNotice] = useState('')
   const [theme, setTheme] = useState('dark')
   const [reps, setReps] = useState(0)
   const [avatar, setAvatar] = useState({ skin: 'Medium', presentation: 'Male', body: 'Athletic', hair: 'Short' })
+  const [signupName, setSignupName] = useState('')
 
   const go = (next) => { setNotice(''); setPage(next); window.scrollTo(0, 0) }
   const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(''), 2200) }
-  const userLevel = dashboardData?.profile?.current_level ?? null
-  const burstBalance = walletData?.burstPoints ?? dashboardData?.profile?.burst_points ?? 0
-  const enduranceBalance = walletData?.endurancePoints ?? dashboardData?.profile?.endurance_points ?? 0
+  const isDemo = session?.mode === 'demo'
+  const profile = isDemo
+    ? dashboardData?.profile
+    : session?.mode === 'new'
+      ? {
+          display_name: session.displayName || 'FitQuest Athlete',
+          current_level: 1,
+          current_xp: 0,
+          xp_required_for_next_level: 100,
+          lifetime_xp: 0,
+          burst_points: 0,
+          endurance_points: 0,
+          total_workouts_completed: 0,
+          current_streak_days: 0,
+          longest_streak_days: 0
+        }
+      : null
+  const userLevel = profile?.current_level ?? null
+  const burstBalance = isDemo ? (walletData?.burstPoints ?? profile?.burst_points ?? 0) : 0
+  const enduranceBalance = isDemo ? (walletData?.endurancePoints ?? profile?.endurance_points ?? 0) : 0
   const startWorkout = (plan) => {
     if (!plan) return
     setActiveWorkout(plan)
@@ -95,7 +159,7 @@ function App() {
     window.scrollTo(0, 0)
   }
   const demoLogin = () => {
-    setLoggedIn(true)
+    setSession({ mode: 'demo' })
     setActiveWorkout(null)
     setUserStatus('Loading user data...')
     setNotice('')
@@ -103,19 +167,22 @@ function App() {
     window.scrollTo(0, 0)
   }
   const completeOnboarding = () => {
-    setLoggedIn(true)
+    setSession({ mode: 'new', displayName: signupName || 'FitQuest Athlete' })
     setActiveWorkout(null)
-    setUserStatus('Loading user data...')
+    setDashboardData(null)
+    setWalletData(null)
+    setUserStatus('Prototype account (not saved to Supabase)')
     setNotice('')
     setPage('dashboard')
     window.scrollTo(0, 0)
   }
   const logout = () => {
-    setLoggedIn(false)
+    setSession(null)
     setActiveWorkout(null)
     setDashboardData(null)
     setWalletData(null)
     setUserStatus('Log in to load user data')
+    setSignupName('')
     setNotice('')
     setPage('account')
     window.scrollTo(0, 0)
@@ -163,9 +230,9 @@ function App() {
           <p>Complete calisthenics quests, earn XP, collect Burst and Endurance Points, and evolve your avatar.</p>
           <div className="stats"><b>10</b><span>Levels</span><b>2</b><span>Currencies</span><b>50+</b><span>Badges</span></div>
         </section>
-        <form className="panel form" onSubmit={(e)=>{e.preventDefault(); go('questionnaire')}}>
+        <form className="panel form" onSubmit={(e)=>{e.preventDefault(); setSignupName(String(new FormData(e.currentTarget).get('displayName') || '').trim()); go('questionnaire')}}>
           <h2>Create Account</h2>
-          <label>Display name<input required placeholder="AlexFit" /></label>
+          <label>Display name<input name="displayName" required placeholder="e.g. JayFit" /></label>
           <label>Email<input required type="email" placeholder="alex@example.com" /></label>
           <label>Password<input required minLength="6" type="password" placeholder="6+ characters" /></label>
           <button className="primary">Create Account</button>
@@ -196,7 +263,7 @@ function App() {
   if (currentPage === 'avatar') return (
     <Shell title="Avatar Creation" subtitle="Create the character that represents your fitness journey." back="questionnaire">
       <div className="split">
-        <section className="panel avatarStage"><div className="avatar huge">🧍‍♂️</div><h2>{avatar.presentation} · {avatar.body}</h2><p>{avatar.skin} skin · {avatar.hair} hair</p></section>
+        <section className="panel avatarStage"><AvatarFigure skin={avatar.skin} presentation={avatar.presentation} body={avatar.body} hair={avatar.hair} size={180} /><h2>{avatar.presentation} · {avatar.body}</h2><p>{avatar.skin} skin · {avatar.hair} hair</p></section>
         <section className="panel form">
           {[
             ['Skin tone','skin',['Light','Medium','Dark']],
@@ -212,7 +279,6 @@ function App() {
   )
 
   if (currentPage === 'dashboard') {
-    const profile = dashboardData?.profile
     const schedule = dashboardData?.recentSchedule || []
     const upcoming = schedule
       .filter(s => s.status === 'pending' || s.status === 'rest')
@@ -236,7 +302,7 @@ function App() {
         <div className="dashboard">
           <section className="panel profileCard"><div className="avatar">🏋️</div><div><span className="pill">LEVEL {level}</span><h2>{profile?.display_name || 'FitQuest Athlete'}</h2><p>{userStatus.startsWith('Loading') ? 'Loading XP…' : `${xp} / ${xpNext} XP`}</p><div className="xp"><span style={{width:`${xpPct}%`}} /></div></div></section>
           <section className="panel quest"><p className="eyebrow">TODAY'S QUEST{questPlan ? ` · ${workoutTypeLabel(questPlan.workout_type).toUpperCase()}` : ''}</p><h2>{questPlan?.name || (apiStatus.startsWith('Loading') ? 'Loading workout…' : 'No workout plan found')}</h2><p>{questPlan ? (questPlan.description || exerciseNames(questPlan) || 'Complete this live workout plan.') : 'Live workout plans will appear here once the catalog connects.'}</p>{questPlan ? <button className="primary" onClick={()=>startWorkout(questPlan)}>Start Workout</button> : <button className="secondary" onClick={()=>go('daily')}>Open Daily Workout</button>}</section>
-          <section className="panel wallet"><h2>Wallet</h2>{walletData ? <div className="money"><b>{burstBalance}</b><span>⚡ Burst</span><b>{enduranceBalance}</b><span>🔥 Endurance</span></div> : <p className="muted">{userStatus}</p>}<button className="secondary" onClick={()=>go('store')}>Open Prize Store</button></section>
+          <section className="panel wallet"><h2>Wallet</h2>{profile ? <div className="money"><b>{burstBalance}</b><span>⚡ Burst</span><b>{enduranceBalance}</b><span>🔥 Endurance</span></div> : <p className="muted">{userStatus}</p>}<button className="secondary" onClick={()=>go('store')}>Open Prize Store</button></section>
           <section className="panel"><h2>Progress Snapshot</h2><div className="stats"><b>{level}</b><span>Level</span><b>{xp}</b><span>Current XP</span><b>{profile?.lifetime_xp ?? '—'}</b><span>Lifetime XP</span><b>{profile?.total_workouts_completed ?? '—'}</b><span>Workouts</span><b>{profile?.current_streak_days ?? '—'}</b><span>Day Streak</span></div></section>
           <section className="panel history"><h2>Recent Workout History</h2>{historyRows.length ? historyRows.map(s=><div className="row" key={s.id}><span>{formatDate(s.scheduled_date)}</span><b>{s.workout_plans?.name || 'Rest Day'}</b><span>{s.workout_plans ? workoutTypeLabel(s.workout_plans.workout_type) : '—'}</span><span className={`status ${s.status}`}>{statusLabel(s.status)}</span></div>) : <p className="muted">{userStatus.startsWith('Loading') ? 'Loading history…' : 'No recent workouts yet.'}</p>}</section>
           <section className="panel"><h2>Achievement Feed</h2>{achievementRows.length ? achievementRows.slice(0,4).map(a=><div className="row" key={a.id}><span>🏅</span><b>{a.achievement_definitions?.name || 'Achievement'}</b><span>{formatDate(a.earned_at)}</span><span className="status completed">Unlocked</span></div>) : <p className="muted">{userStatus.startsWith('Loading') ? 'Loading achievements…' : 'No achievements yet.'}</p>}<button className="secondary" onClick={()=>go('progress')}>View Progress</button></section>
@@ -339,11 +405,11 @@ function App() {
   )
 
   if (currentPage === 'personal') return (
-    <Shell title="Personal Info" subtitle="Update your profile information and fitness goals." back="settings"><form className="panel form wide" onSubmit={e=>{e.preventDefault();flash('Profile saved locally.')}}><div className="grid2"><label>Display name<input defaultValue="AlexFit" required/></label><label>Email<input type="email" defaultValue="alex.fitness@example.com" required/></label><label>Height<input placeholder="5 ft 10 in"/></label><label>Weight<input placeholder="170 lb"/></label><label>Primary goal<select><option>Build strength</option><option>Improve endurance</option><option>Improve consistency</option></select></label><label>Time zone<select><option>Pacific Time</option><option>Mountain Time</option><option>Central Time</option><option>Eastern Time</option></select></label></div><button className="primary">Save Profile</button></form></Shell>
+    <Shell title="Personal Info" subtitle="Update your profile information and fitness goals." back="settings"><form className="panel form wide" onSubmit={e=>{e.preventDefault();flash('Profile saved locally.')}}><div className="grid2"><label>Display name<input defaultValue={profile?.display_name || 'FitQuest Athlete'} required/></label><label>Email<input type="email" defaultValue="athlete@fitquest.local" required/></label><label>Height<input placeholder="5 ft 10 in"/></label><label>Weight<input placeholder="170 lb"/></label><label>Primary goal<select><option>Build strength</option><option>Improve endurance</option><option>Improve consistency</option></select></label><label>Time zone<select><option>Pacific Time</option><option>Mountain Time</option><option>Central Time</option><option>Eastern Time</option></select></label></div><button className="primary">Save Profile</button></form></Shell>
   )
 
   if (currentPage === 'avatarManager') return (
-    <Shell title="Avatar Manager" subtitle="Customize your appearance and equip owned rewards." back="settings"><div className="split"><section className="panel avatarStage"><div className="avatar huge">🏋️</div><span className="pill">LEVEL 5</span><h2>AlexFit</h2></section><section className="panel"><h2>Owned Items</h2>{['Athletic Headband','Cool Headphones','Running Shoes'].map((x,i)=><div className="row" key={x}><span>{i===2?'👟':'🎧'}</span><b>{x}</b><button className="small" onClick={()=>flash(`${x} equipped.`)}>Equip</button></div>)}<h2>Viewer Controls</h2><div className="actions"><button className="secondary" onClick={()=>flash('Avatar rotated left.')}>↺ Rotate</button><button className="secondary" onClick={()=>flash('Avatar zoom simulated.')}>＋ Zoom</button><button className="secondary" onClick={()=>flash('View reset.')}>Reset</button></div><p className="muted">FitQuest uses a 2D placeholder; controls demonstrate the planned 3D viewer interaction.</p></section></div></Shell>
+    <Shell title="Avatar Manager" subtitle="Customize your appearance and equip owned rewards." back="settings"><div className="split"><section className="panel avatarStage"><AvatarFigure skin={avatar.skin} presentation={avatar.presentation} body={avatar.body} hair={avatar.hair} size={180} /><span className="pill">LEVEL {profile?.current_level ?? '—'}</span><h2>{profile?.display_name || 'FitQuest Athlete'}</h2></section><section className="panel"><h2>Owned Items</h2>{['Athletic Headband','Cool Headphones','Running Shoes'].map((x,i)=><div className="row" key={x}><span>{i===2?'👟':'🎧'}</span><b>{x}</b><button className="small" onClick={()=>flash(`${x} equipped.`)}>Equip</button></div>)}<h2>Viewer Controls</h2><div className="actions"><button className="secondary" onClick={()=>flash('Avatar rotated left.')}>↺ Rotate</button><button className="secondary" onClick={()=>flash('Avatar zoom simulated.')}>＋ Zoom</button><button className="secondary" onClick={()=>flash('View reset.')}>Reset</button></div><p className="muted">Avatar preview is a lightweight prototype; appearance is chosen during Avatar Creation.</p></section></div></Shell>
   )
 
   if (currentPage === 'themes') return (
