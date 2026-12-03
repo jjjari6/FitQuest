@@ -7,9 +7,16 @@ const { createClient } = require('@supabase/supabase-js');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in api/.env');
-  process.exit(1);
+const missingEnv = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']
+  .filter((name) => !process.env[name]);
+
+if (missingEnv.length > 0) {
+  const message = `Missing required environment variables: ${missingEnv.join(', ')}`;
+  if (require.main === module) {
+    console.error(message);
+    process.exit(1);
+  }
+  throw new Error(message);
 }
 
 const supabase = createClient(
@@ -26,7 +33,12 @@ const supabase = createClient(
   }
 );
 
-app.use(cors());
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors(allowedOrigins.length > 0 ? { origin: allowedOrigins } : {}));
 app.use(express.json());
 
 app.get('/', (req, res) => {
@@ -49,7 +61,7 @@ app.get('/api/store', async (req, res) => {
 app.get('/api/workouts', async (req, res) => {
   const { data, error } = await supabase
     .from('workout_plans')
-    .select('*')
+    .select('*, workout_plan_exercises(sequence_order, sets, reps_per_set, duration_per_set_seconds, rest_seconds, exercises(name, description, difficulty, default_reps, default_duration_seconds))')
     .eq('is_public', true)
     .order('required_level', { ascending: true });
 
@@ -64,12 +76,12 @@ app.get('/api/dashboard/:userId', async (req, res) => {
   const [profileResult, scheduleResult, achievementsResult] = await Promise.all([
     supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle(),
     supabase.from('scheduled_workouts')
-      .select('id, scheduled_date, status, workout_plan_id')
+      .select('id, scheduled_date, status, workout_plan_id, workout_plans(name, workout_type, estimated_duration_minutes, required_level)')
       .eq('user_id', userId)
       .order('scheduled_date', { ascending: false })
       .limit(10),
     supabase.from('user_achievements')
-      .select('id, earned_at, is_permanent, achievement_id')
+      .select('id, earned_at, is_permanent, achievement_id, achievement_definitions(name, description, category, badge_icon)')
       .eq('user_id', userId)
       .order('earned_at', { ascending: false })
       .limit(10)
@@ -153,6 +165,10 @@ app.post('/api/notifications', async (req, res) => {
 
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
-app.listen(PORT, () => {
-  console.log(`FitQuest API running at http://localhost:${PORT}`);
-});
+if (!process.env.AWS_LAMBDA_FUNCTION_NAME && require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`FitQuest API running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

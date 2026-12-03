@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: FitQuest API
-  version: 2.0.0
-  description: Prototype 2 local Express API backed by Supabase.
+  version: 3.0.0
+  description: FitQuest API backed by Supabase. Runs locally with Express and in AWS Lambda via serverless-http.
 servers:
   - url: http://localhost:3000
+  - url: https://4uh8rk2yxj.execute-api.us-east-2.amazonaws.com
 paths:
   /:
     get:
@@ -26,10 +27,10 @@ paths:
                   type: object
   /api/workouts:
     get:
-      summary: List public workout plans
+      summary: List public workout plans with exercises
       responses:
         '200':
-          description: Workout plan array
+          description: Workout plan array including workout_plan_exercises and joined exercise details
           content:
             application/json:
               schema:
@@ -49,7 +50,7 @@ paths:
           example: 550e8400-e29b-41d4-a716-446655440001
       responses:
         '200':
-          description: Dashboard summary
+          description: Dashboard summary with profile, scheduled workouts joined to workout plans, and achievements joined to achievement definitions
         '404':
           description: User profile not found
   /api/wallet/{userId}:
